@@ -2,7 +2,7 @@ export const MODES = ['none', 'newline', 'blank', 'divider', 'code', 'quote', 'c
 export type Mode = typeof MODES[number]
 
 export function decodeSeparator(value: string): string {
-  return value.replace(/\\([\\ntr])/g, (_, key: string) => ({ n: '\n', t: '\t', r: '\r', '\\': '\\' }[key] ?? key))
+  return value.replace(/\\([\\ntr])/g, (_, key: string) => (({ n: '\n', t: '\t', r: '\r', '\\': '\\' } as Record<string, string>)[key] ?? key))
 }
 
 export function appendSuffix(existing: string, clipboard: string, mode: Mode, custom = '\\n\\n'): string {
@@ -18,7 +18,7 @@ export function appendSuffix(existing: string, clipboard: string, mode: Mode, cu
     case 'quote': body = content.split('\n').map(line => '> ' + line).join('\n'); break
     case 'code': {
       const runs = content.match(/`+/g) ?? []
-      const fence = '`'.repeat(Math.max(3, ...runs.map(run => run.length + 1)))
+      const fence = '`'.repeat(runs.reduce((length, run) => Math.max(length, run.length + 1), 3))
       body = fence + '\n' + content + (content.endsWith('\n') ? '' : '\n') + fence
       break
     }

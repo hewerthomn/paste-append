@@ -3,7 +3,7 @@ import { chatgpt } from '../adapters/chatgpt'
 import { DEFAULTS, KEY, loadSettings, normalizeSettings } from '../core/settings'
 import { MODES, appendSuffix, type Mode } from '../core/separators'
 import { modeLabels, words } from '../core/i18n'
-import './chatgpt.css'
+import '../assets/chatgpt.css'
 
 export default defineContentScript({
   matches: ['https://chatgpt.com/*'],
@@ -150,7 +150,8 @@ export default defineContentScript({
       }
     }
     const onMessage: Parameters<typeof browser.runtime.onMessage.addListener>[0] = (message) => {
-      if (message?.type === 'paste-append:command') void append(message.mode === 'code' ? 'code' : settings.mode)
+      if (!message || typeof message !== 'object' || !('type' in message)) return
+      if (message.type === 'paste-append:command') void append('mode' in message && message.mode === 'code' ? 'code' : settings.mode)
     }
     browser.storage.onChanged.addListener(onSettings)
     browser.runtime.onMessage.addListener(onMessage)

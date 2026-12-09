@@ -13,5 +13,6 @@ describe('appendSuffix', () => {
   it('uses a longer fence when necessary', () => expect(appendSuffix('draft','```js\nx\n```','code')).toBe('\n\n````\n```js\nx\n```\n````'))
   it('decodes custom separators', () => expect(appendSuffix('draft','x','custom','\\n---\\t')).toBe('\n---\tx'))
   it('decodes escaped backslash literally', () => expect(decodeSeparator('\\\\n')).toBe('\\n'))
+  it('supports large clipboard with many backticks', () => expect(appendSuffix('', '`x'.repeat(200000), 'code').length).toBe(400008))
   it('preserves whitespace-only clipboard', () => expect(appendSuffix('draft','  ','blank')).toBe('\n\n  '))
 })
