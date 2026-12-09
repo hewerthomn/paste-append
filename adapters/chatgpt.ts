@@ -80,47 +80,63 @@ function read(editor: Editor): string {
   return editor.innerText
 }
 
-function append(editor: Editor, suffix: string, settings: Settings): boolean {
-  if (!editor.isConnected || !suffix) return false
-  const previouslyFocused = document.activeElement
-  const scrollTop = editor.scrollTop
-  const selection = window.getSelection()
-  try {
-    editor.focus({ preventScroll: true })
-    if (editor instanceof HTMLTextAreaElement) {
-      editor.setSelectionRange(editor.value.length, editor.value.length)
-    } else {
-      if (!selection) return false
-      const range = document.createRange()
-      // Place the caret within the final text block, before a trailing
-      // ProseMirror placeholder BR, rather than after the editor root.
-      let last: Node = editor
-      while (last.lastChild && !(last.lastChild instanceof HTMLBRElement) &&
-             !(last.lastChild instanceof HTMLElement && last.lastChild.getAttribute('contenteditable') === 'false')) {
-        last = last.lastChild
-      }
-      if (last.nodeType === Node.TEXT_NODE) range.setStart(last, last.textContent?.length ?? 0)
-      else if (last.lastChild instanceof HTMLBRElement) range.setStartBefore(last.lastChild)
-      else { range.selectNodeContents(last); range.collapse(false) }
-      range.collapse(true)
-      selection.removeAllRanges()
-      selection.addRange(range)
+// Focus the real editor and collapse its selection at the end. Never dispatch Enter.
+function atEnd(editor: Editor): boolean {
+  if (!editor.isConnected) return false
+  editor.focus({ preventScroll: true })
+  if (editor instanceof HTMLTextAreaElement) {
+    editor.setSelectionRange(editor.value.length, editor.value.length)
+  } else {
+    const selection = window.getSelection()
+    if (!selection) return false
+    const range = document.createRange()
+    let last: Node = editor
+    while (last.lastChild && !(last.lastChild instanceof HTMLBRElement) &&
+           !(last.lastChild instanceof HTMLElement && last.lastChild.getAttribute('contenteditable') === 'false')) {
+      last = last.lastChild
     }
-    if (document.activeElement !== editor && !editor.contains(document.activeElement)) return false
-    // A single native editing operation retains the existing DOM and undo
-    // transaction. No synthetic Enter, paste, submit or click on send.
-    const before = read(editor)
-    const accepted = document.execCommand('insertText', false, suffix)
-    const changed = read(editor) !== before
-    if (!accepted && !changed) return false
-    if (settings.scrollEnd) editor.scrollTop = editor.scrollHeight
-    else editor.scrollTop = scrollTop
-    return changed
-  } finally {
-    if (!settings.keepFocus && previouslyFocused instanceof HTMLElement && previouslyFocused !== editor && previouslyFocused.isConnected) {
-      previouslyFocused.focus({ preventScroll: true })
-    }
+    if (last.nodeType === Node.TEXT_NODE) range.setStart(last, last.textContent?.length ?? 0)
+    else if (last.lastChild instanceof HTMLBRElement) range.setStartBefore(last.lastChild)
+    else { range.selectNodeContents(last); range.collapse(false) }
+    range.collapse(true)
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+  return document.activeElement === editor || editor.contains(document.activeElement)
+}
+
+function restore(editor: Editor, settings: Settings, focus: Element | null, scroll: number) {
+  if (settings.scrollEnd) editor.scrollTop = editor.scrollHeight
+  else editor.scrollTop = scroll
+  if (!settings.keepFocus && focus instanceof HTMLElement && focus !== editor && focus.isConnected) {
+    focus.focus({ preventScroll: true })
   }
 }
 
-export const chatgpt: ComposerAdapter = { findEditor, findAnchor, read, append }
+function append(editor: Editor, suffix: string, settings: Settings): boolean {
+  if (!suffix || !editor.isConnected) return false
+  const focus = document.activeElement
+  const scroll = editor.scrollTop
+  try {
+    if (!atEnd(editor)) return false
+    const before = read(editor)
+    document.execCommand('insertText', false, suffix)
+    return read(editor) !== before
+  } finally { restore(editor, settings, focus, scroll) }
+}
+
+function paste(editor: Editor, data: DataTransfer, settings: Settings): 'requested' | 'unsupported' {
+  const focus = document.activeElement
+  const scroll = editor.scrollTop
+  try {
+    if (!atEnd(editor)) return 'unsupported'
+    const before = read(editor)
+    // A synthetic ClipboardEvent is NOT a trusted browser paste. A host may
+    // handle it, ignore it or reject files. Never auto-retry (possible duplication).
+    const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true, composed: true })
+    editor.dispatchEvent(event)
+    return event.defaultPrevented || read(editor) !== before ? 'requested' : 'unsupported'
+  } finally { restore(editor, settings, focus, scroll) }
+}
+
+export const chatgpt: ComposerAdapter = { findEditor, findAnchor, read, append, paste }

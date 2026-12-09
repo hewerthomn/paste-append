@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser'
 import { chatgpt } from '../adapters/chatgpt'
 import { DEFAULTS, KEY, loadSettings, normalizeSettings } from '../core/settings'
 import { MODES, appendSuffix, type Mode } from '../core/separators'
+import { chooseStrategy, textChunks, type Insertion } from '../core/large-text'
 import { modeLabels, words } from '../core/i18n'
 import '../assets/chatgpt.css'
 
@@ -14,6 +15,9 @@ export default defineContentScript({
     let disposed = false
     let ready = false
     let busy = false
+    let operation: AbortController | null = null
+    let panel: HTMLDivElement | null = null
+    const yieldToPage = () => new Promise<void>(resolve => setTimeout(resolve, 25))
     let host: HTMLSpanElement | null = null
     let button: HTMLButtonElement | null = null
     let menu: HTMLDivElement | null = null
@@ -47,31 +51,153 @@ export default defineContentScript({
       }
     }
 
+    function removePanel() { panel?.remove(); panel = null }
+    function makePanel(title: string, description: string) {
+      removePanel()
+      const el = document.createElement('div')
+      el.className = 'pa-operation'
+      el.setAttribute('role', 'dialog')
+      el.setAttribute('aria-label', title)
+      const heading = document.createElement('strong')
+      heading.textContent = title
+      const detail = document.createElement('div')
+      detail.className = 'pa-operation-detail'
+      detail.textContent = description
+      el.append(heading, detail)
+      document.body.append(el)
+      panel = el
+      return el
+    }
+    function actionButton(container: HTMLElement, label: string, action: () => void) {
+      const item = document.createElement('button')
+      item.type = 'button'
+      item.textContent = label
+      item.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); action() })
+      container.append(item)
+      return item
+    }
+    function askStrategy(count: number, signal: AbortSignal, valid: () => boolean): Promise<Insertion | null> {
+      return new Promise(resolve => {
+        const t = words(settings)
+        const el = makePanel(t.largeTitle, count.toLocaleString() + ' ' + t.characters)
+        let interval: ReturnType<typeof setInterval> | undefined
+        const finish = (value: Insertion | null) => {
+          clearInterval(interval)
+          signal.removeEventListener('abort', cancel)
+          removePanel()
+          resolve(value)
+        }
+        const cancel = () => finish(null)
+        for (const action of ['chunks', 'native', 'file', 'force'] as const) {
+          actionButton(el, t[action], () => finish(action))
+        }
+        const hint = document.createElement('small')
+        hint.textContent = t.largeHint + ' ' + t.fileHint + ' ' + t.forceWarning
+        el.append(hint)
+        actionButton(el, t.cancel, cancel)
+        signal.addEventListener('abort', cancel, { once: true })
+        interval = setInterval(() => { if (!valid()) finish(null) }, 150)
+        el.querySelector('button')?.focus({ preventScroll: true })
+        if (signal.aborted) cancel()
+      })
+    }
+
     async function append(mode = settings.mode) {
       if (disposed || !ready || !settings.enabled || busy) return
       closeMenu()
       const editor = chatgpt.findEditor()
       if (!editor) { notify(words(settings).missing); return }
       const route = location.href
-      const initialText = chatgpt.read(editor)
+      let expected = chatgpt.read(editor)
       const snapshot = { ...settings }
+      const t = words(snapshot)
+      const controller = new AbortController()
+      operation = controller
+      const signal = controller.signal
+      const focus = document.activeElement
+      const start = performance.now()
+      let readMs = 0, formatMs = 0, insertionMs = 0, count = 0, inserted = 0
+      let strategy: Insertion | 'ask' = 'ask'
+      let result = 'cancelled'
+      const valid = () => !disposed && settings.enabled && !signal.aborted && route === location.href &&
+        editor.isConnected && chatgpt.findEditor() === editor && chatgpt.read(editor) === expected
       busy = true
       button?.setAttribute('aria-busy', 'true')
       try {
-        // Read only in direct response to the user's action; never persist clipboard.
+        const readStart = performance.now()
         const clip = await navigator.clipboard.readText()
-        if (disposed || !settings.enabled) return
-        if (route !== location.href || editor !== chatgpt.findEditor() || chatgpt.read(editor) !== initialText) {
-          notify(words(settings).stale)
+        readMs = performance.now() - readStart
+        count = clip.length
+        if (!valid()) { result = 'stale'; notify(t.stale); return }
+        if (!clip.length) { result = 'empty'; notify(t.empty); return }
+        const formatStart = performance.now()
+        const suffix = appendSuffix(expected, clip, mode, snapshot.custom)
+        formatMs = performance.now() - formatStart
+        const choice = chooseStrategy(suffix.length, snapshot.largeLimit, snapshot.largeAction)
+        strategy = choice
+        if (choice === 'ask') {
+          const selected = await askStrategy(count, signal, valid)
+          if (!selected) { notify(signal.aborted || valid() ? t.cancelled : t.stale); return }
+          strategy = selected
+        }
+        if (!valid()) { result = 'stale'; notify(t.stale); return }
+        if (strategy === 'native' || strategy === 'file') {
+          const data = new DataTransfer()
+          if (strategy === 'file') data.items.add(new File([clip], 'paste-append.txt', { type: 'text/plain' }))
+          else data.setData('text/plain', suffix)
+          const at = performance.now()
+          const accepted = chatgpt.paste(editor, data, snapshot)
+          insertionMs += performance.now() - at
+          result = accepted
+          // Even a handled event is not confirmation of attachment/upload.
+          notify(accepted === 'requested' ? (strategy === 'file' ? t.fileRequested : t.pasteRequested) : t.pasteUnsupported)
           return
         }
-        if (!clip.length) { notify(words(settings).empty); return }
-        const suffix = appendSuffix(initialText, clip, mode, snapshot.custom)
-        if (!chatgpt.append(editor, suffix, snapshot)) { notify(words(settings).failed); return }
-        notify(words(settings).success, true)
+        if (strategy === 'chunks') {
+          const el = makePanel(t.working, '')
+          const progress = document.createElement('progress')
+          progress.max = suffix.length
+          progress.value = 0
+          if (snapshot.showProgress) el.append(progress)
+          actionButton(el, t.cancel, () => controller.abort())
+          const detail = el.querySelector<HTMLElement>('.pa-operation-detail')!
+          // Give the browser a chance to render and process cancel between transactions.
+          await yieldToPage()
+          for (const chunk of textChunks(suffix)) {
+            if (!valid()) { result = 'interrupted'; notify(inserted ? t.partial : signal.aborted ? t.cancelled : t.stale); return }
+            const at = performance.now()
+            const changed = chatgpt.append(editor, chunk, { ...snapshot, keepFocus: true, scrollEnd: false })
+            insertionMs += performance.now() - at
+            if (!changed) { result = 'failed'; notify(t.partial); return }
+            inserted += chunk.length
+            expected = chatgpt.read(editor)
+            progress.value = inserted
+            if (snapshot.showProgress) detail.textContent = inserted.toLocaleString() + ' / ' + suffix.length.toLocaleString()
+            await yieldToPage()
+          }
+          if (!valid()) { result = 'interrupted'; notify(t.partial); return }
+          if (snapshot.scrollEnd) editor.scrollTop = editor.scrollHeight
+          if (!snapshot.keepFocus && focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
+        } else {
+          const at = performance.now()
+          const changed = chatgpt.append(editor, suffix, snapshot)
+          insertionMs = performance.now() - at
+          if (!changed) { result = 'failed'; notify(t.failed); return }
+          inserted = suffix.length
+        }
+        result = 'success'
+        notify(t.success, true)
       } catch {
-        notify(words(settings).failed)
+        result = 'error'
+        notify(inserted ? t.partial : t.failed)
       } finally {
+        removePanel()
+        if (snapshot.diagnostics) console.info('[Paste Append] Performance', {
+          characters: count, insertedCharacters: inserted, strategy, result,
+          clipboardMs: Math.round(readMs), formattingMs: Math.round(formatMs),
+          insertionMs: Math.round(insertionMs), totalMs: Math.round(performance.now() - start),
+        })
+        operation = null
         busy = false
         button?.removeAttribute('aria-busy')
       }
@@ -142,6 +268,7 @@ export default defineContentScript({
     function schedule() { if (!disposed && !frame) frame = requestAnimationFrame(reconcile) }
     function outside(event: PointerEvent) { if (menu && !host?.contains(event.target as Node)) closeMenu() }
     function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && operation) { event.preventDefault(); event.stopPropagation(); operation.abort(); return }
       if (event.key === 'Escape' && menu) { event.stopPropagation(); closeMenu(); button?.focus() }
     }
     const observer = new MutationObserver(schedule)
@@ -151,6 +278,7 @@ export default defineContentScript({
     document.addEventListener('keydown', escape, true)
     const onSettings: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
       if (area === 'local' && KEY in changes) {
+        operation?.abort()
         settings = normalizeSettings(changes[KEY].newValue)
         ready = true
         removeHost()
@@ -166,6 +294,8 @@ export default defineContentScript({
     void loadSettings().then(value => { if (!ready) settings = value; ready = true; schedule() }).catch(() => { ready = true; schedule() })
     ctx.onInvalidated(() => {
       disposed = true
+      operation?.abort()
+      removePanel()
       observer.disconnect()
       cancelAnimationFrame(frame)
       clearTimeout(statusTimer)

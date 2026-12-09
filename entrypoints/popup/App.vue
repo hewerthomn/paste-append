@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ClipboardPlus } from 'lucide-vue-next'
 import { browser } from 'wxt/browser'
 import { DEFAULTS, loadSettings, saveSettings } from '../../core/settings'
+import { LARGE_LIMITS, LARGE_ACTIONS } from '../../core/large-text'
 import { MODES } from '../../core/separators'
 import { modeLabels, words } from '../../core/i18n'
 
@@ -31,7 +32,7 @@ function shortcuts() { void browser.tabs.create({ url: 'chrome://extensions/shor
   <main class="p-4 space-y-4 text-sm">
     <header class="flex items-center gap-3 border-b border-zinc-300 dark:border-zinc-700 pb-3">
       <span class="rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 p-2"><ClipboardPlus :size="24"/></span>
-      <div><h1 class="text-lg font-semibold">Paste Append</h1><p class="text-xs opacity-65">ChatGPT · v0.1.1</p></div>
+      <div><h1 class="text-lg font-semibold">Paste Append</h1><p class="text-xs opacity-65">ChatGPT · v0.1.2</p></div>
     </header>
     <form class="space-y-3" @submit.prevent="save">
       <fieldset :disabled="!ready || saving" class="space-y-3 disabled:opacity-60">
@@ -50,6 +51,18 @@ function shortcuts() { void browser.tabs.create({ url: 'chrome://extensions/shor
         <label class="block space-y-1"><span>{{ t.language }}</span>
           <select v-model="settings.language"><option value="auto">Auto</option><option value="pt">Português</option><option value="en">English</option></select>
         </label>
+        <div class="space-y-2 border-t border-zinc-300 dark:border-zinc-700 pt-3">
+          <h2 class="font-semibold">{{ t.largeTitle }}</h2>
+          <label class="block space-y-1"><span>{{ t.largeLimit }}</span>
+            <select v-model="settings.largeLimit"><option v-for="limit in LARGE_LIMITS" :key="limit" :value="limit">{{ limit ? limit.toLocaleString() + ' ' + t.characters : t.unlimited }}</option></select>
+          </label>
+          <label class="block space-y-1"><span>{{ t.largeAction }}</span>
+            <select v-model="settings.largeAction" :disabled="settings.largeLimit === 0"><option v-for="action in LARGE_ACTIONS" :key="action" :value="action">{{ t[action] }}</option></select>
+          </label>
+          <label class="flex items-center justify-between gap-3"><span>{{ t.showProgress }}</span><input type="checkbox" v-model="settings.showProgress"/></label>
+          <label class="flex items-center justify-between gap-3"><span>{{ t.diagnostics }}</span><input type="checkbox" v-model="settings.diagnostics"/></label>
+          <p class="text-xs opacity-70">{{ t.largeHint }}</p>
+        </div>
         <div class="flex gap-2">
           <button type="submit" class="flex-1 rounded-lg bg-blue-700 text-white px-3 py-2 font-medium">{{ t.save }}</button>
           <button type="button" class="rounded-lg border border-zinc-400 px-3 py-2" @click="reset">{{ t.reset }}</button>

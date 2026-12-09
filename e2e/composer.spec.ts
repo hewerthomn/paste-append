@@ -80,3 +80,34 @@ test('supports responsive composer without prompt-textarea ID', async () => {
     await context.close()
   }
 })
+
+test('large clipboard asks before editing and supports cancelling or batching', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium', headless: true,
+    args: ['--disable-extensions-except=' + resolve('.output/chrome-mv3'), '--load-extension=' + resolve('.output/chrome-mv3')],
+  })
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://chatgpt.com' })
+    await context.route('https://chatgpt.com/**', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<html lang="en"><main><form data-chatgpt-composer><textarea id="prompt-textarea">Existing draft</textarea><button type="button" data-testid="composer-speech-button">Mic</button><button type="submit" data-testid="send-button">Send</button></form></main></html>',
+    }))
+    const page = context.pages()[0] ?? await context.newPage()
+    await page.goto('https://chatgpt.com/')
+    await page.bringToFront()
+    await page.evaluate(() => navigator.clipboard.writeText('x'.repeat(6001)))
+    const editor = page.locator('#prompt-textarea')
+    const append = page.locator('[data-paste-append] button.pa-button')
+    await append.click()
+    const panel = page.locator('.pa-operation')
+    await expect(panel).toBeVisible()
+    await expect(editor).toHaveValue('Existing draft')
+    await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(panel).toHaveCount(0)
+    await expect(editor).toHaveValue('Existing draft')
+    await append.click()
+    await panel.getByRole('button', { name: 'Insert in smaller batches' }).click()
+    await expect(panel).toHaveCount(0)
+    await expect(editor).toHaveValue('Existing draft\n\n' + 'x'.repeat(6001))
+  } finally { await context.close() }
+})

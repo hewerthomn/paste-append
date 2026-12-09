@@ -19,3 +19,14 @@ Use a test conversation and non-sensitive clipboard text.
 - [ ] Inspect extension permissions and network activity; no extension telemetry.
 
 If insertion or undo fails, do not use the extension for important drafts until fixed. Report Chrome version, UI layout, reproduction steps and sanitized DOM selectors, not real clipboard data.
+
+## Large clipboard
+
+- [ ] Copy 6,000+ characters; clicking append shows a choice without editing the draft.
+- [ ] Cancel / Escape leaves the existing draft intact.
+- [ ] Insert in batches with multiline logs, emoji, and no separator; compare copied-out text with expected text.
+- [ ] Cancel mid-insertion; only the inserted prefix remains, no extra text is added.
+- [ ] Edit or switch conversations between batches; the operation stops.
+- [ ] Verify native simulated paste and TXT separately; confirm actual draft/attachment before retrying. Unsupported is an expected possible result.
+- [ ] Set automatic action and threshold in popup; verify preferences survive reload.
+- [ ] Enable diagnostics; inspect numeric timings only. No content in logs.

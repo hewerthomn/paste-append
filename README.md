@@ -2,7 +2,7 @@
 
 Paste clipboard text at the end of the current ChatGPT message without moving the cursor manually or sending the message.
 
-**Version 0.1.1 — local testing preview.** Chrome Manifest V3, WXT, TypeScript, Vue 3 and Tailwind CSS. No backend, accounts, telemetry or clipboard history.
+**Version 0.1.2 — local testing preview.** Chrome Manifest V3, WXT, TypeScript, Vue 3 and Tailwind CSS. No backend, accounts, telemetry or clipboard history.
 
 ## Test locally (Chrome)
 
@@ -56,6 +56,17 @@ The E2E test uses a simulated composer served via Playwright interception, not a
 - Explicit clipboard access; settings stored locally. No prompt data leaves the extension.
 - Fail closed if the editor or conversation changes while reading the clipboard.
 
+## Large clipboard
+
+By default, formatted insertions over 5,000 UTF-16 code units show a choice before modifying the draft. Configure the limit (2,500 / 5,000 / 10,000 / 25,000 / unlimited) and default action in the popup.
+
+- **Batches:** up to 1,000 code units per edit, yielding between edits. Cancel or Escape stops future batches; already inserted content remains. Undo may require multiple operations. Chunking can still be slow on a large draft and host formatting may differ.
+- **ChatGPT paste (experimental):** dispatches a synthetic paste event with the formatted suffix, including the separator. It is not a trusted browser paste and may not trigger ChatGPT's actual paste handler or attachment behavior.
+- **Attach TXT (experimental):** dispatches a synthetic paste event with a local text/plain File containing the original clipboard; no separator is inserted. The host may ignore or reject the event. Check attachments before retrying. The extension does not directly upload or send files; ChatGPT may upload a file if it handles the event.
+- **Force:** performs one direct insertion, which can freeze the page. No automatic fallback after any paste request, to avoid duplicates.
+
+Optional progress and performance metrics in DevTools (filter Paste Append) report only lengths, strategy, outcome and timings, never the clipboard itself. No telemetry. Text already present in the editor is not replaced.
+
 ## Troubleshooting
 
 For the responsive composer, the extension uses data-composer-markdown, data-composer-body, data-composer-trailing-controls and data-dictation-button. Legacy selectors remain supported. If the button is missing, reload the extension and ChatGPT, then enable Verbose messages in DevTools Console and filter by Paste Append. The content script reports only discovery state, never clipboard or draft content.
@@ -64,10 +75,10 @@ For the responsive composer, the extension uses data-composer-markdown, data-com
 
 core contains formatting, settings and translation logic. adapters contains site-specific editor discovery and insertion. entrypoints contains WXT content script, keyboard-command handler and Vue popup. Site-specific CSS is scoped to the extension's pa- classes.
 
-The editor integration uses a collapsed selection and one native insertText editing operation instead of overwriting innerHTML or simulating Enter. ChatGPT's private UI is subject to change; the button is mounted only when a known composer and toolbar are found. Native history and multiline formatting must be verified on the real site.
+The direct editor integration uses a collapsed selection and native insertText editing operations instead of overwriting innerHTML or simulating Enter. ChatGPT's private UI is subject to change; the button is mounted only when a known composer and toolbar are found. Native history and multiline formatting must be verified on the real site.
 
 ## Scope
 
-ChatGPT on chatgpt.com only. Enter protection, file/image clipboard handling, other AI sites and Firefox are future work. Chrome Web Store publication is not included in this preview.
+ChatGPT on chatgpt.com only. Enter protection, clipboard image handling, other AI sites and Firefox are future work. Chrome Web Store publication is not included in this preview.
 
 See [privacy policy](PRIVACY.md) and [license](LICENSE).
