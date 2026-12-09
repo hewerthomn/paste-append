@@ -95,19 +95,55 @@ test('large clipboard asks before editing and supports cancelling or batching', 
     const page = context.pages()[0] ?? await context.newPage()
     await page.goto('https://chatgpt.com/')
     await page.bringToFront()
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker')
+    await worker.evaluate(() => (globalThis as any).chrome.storage.local.set({ pasteAppendSettings: { largeAction: 'ask', language: 'en' } }))
+    await page.reload()
     await page.evaluate(() => navigator.clipboard.writeText('x'.repeat(6001)))
     const editor = page.locator('#prompt-textarea')
     const append = page.locator('[data-paste-append] button.pa-button')
     await append.click()
     const panel = page.locator('.pa-operation')
     await expect(panel).toBeVisible()
+    const panelBox = await panel.boundingBox()
+    const buttonBox = await append.boundingBox()
+    expect(panelBox).not.toBeNull()
+    expect(buttonBox).not.toBeNull()
+    expect(Math.abs(panelBox!.y - (buttonBox!.y + buttonBox!.height)) < 20 || Math.abs(panelBox!.y + panelBox!.height - buttonBox!.y) < 20).toBe(true)
     await expect(editor).toHaveValue('Existing draft')
     await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(panel).toHaveCount(0)
     await expect(editor).toHaveValue('Existing draft')
     await append.click()
-    await panel.getByRole('button', { name: 'Insert in smaller batches' }).click()
+    await panel.getByRole('button', { name: 'Insert in batches' }).click()
     await expect(panel).toHaveCount(0)
     await expect(editor).toHaveValue('Existing draft\n\n' + 'x'.repeat(6001))
+  } finally { await context.close() }
+})
+
+test('large clipboard defaults to ChatGPT paste without a menu', async () => {
+  const extension = resolve('.output/chrome-mv3')
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium', headless: true,
+    args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
+  })
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://chatgpt.com' })
+    await context.route('https://chatgpt.com/**', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<main><form data-chatgpt-composer><textarea id="prompt-textarea">draft</textarea><button type="button" data-testid="composer-speech-button">Mic</button><button type="submit" data-testid="send-button">Send</button></form></main>',
+    }))
+    const page = context.pages()[0] ?? await context.newPage()
+    await page.goto('https://chatgpt.com/')
+    await page.bringToFront()
+    const editor = page.locator('#prompt-textarea')
+    await editor.evaluate(el => el.addEventListener('paste', e => {
+      e.preventDefault()
+      const input = el as HTMLTextAreaElement
+      input.value += (e as ClipboardEvent).clipboardData?.getData('text/plain') ?? ''
+    }))
+    await page.evaluate(() => navigator.clipboard.writeText('x'.repeat(6001)))
+    await page.locator('[data-paste-append] button.pa-button').click()
+    await expect(editor).toHaveValue('draft\n\n' + 'x'.repeat(6001))
+    await expect(page.locator('.pa-operation')).toHaveCount(0)
   } finally { await context.close() }
 })

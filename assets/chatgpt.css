@@ -12,12 +12,16 @@ html.light .pa-menu,html.light .pa-status{color-scheme:light}
 .pa-menu button:hover{background:#8882}
 .pa-status{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);padding:9px 15px;max-width:min(420px,90vw);pointer-events:none}
 
-.pa-operation{position:fixed;bottom:120px;left:50%;transform:translateX(-50%);width:min(360px,90vw);padding:14px;display:flex;flex-direction:column;gap:8px;border-radius:14px;color-scheme:light dark;background:light-dark(#fff,#272727);color:light-dark(#171717,#fafafa);border:1px solid light-dark(#ddd,#494949);box-shadow:0 8px 30px #0003;z-index:2147483647;font:13px/1.4 system-ui,sans-serif}
+.pa-operation{position:fixed;top:12px;left:12px;width:min(288px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:8px;display:flex;flex-direction:column;gap:3px;border-radius:14px;color-scheme:light dark;background:light-dark(#fff,#272727);color:light-dark(#171717,#fafafa);border:1px solid light-dark(#ddd,#494949);box-shadow:0 8px 30px #0003;z-index:2147483647;font:13px/1.4 system-ui,sans-serif}
 html.dark .pa-operation{color-scheme:dark}
 html.light .pa-operation{color-scheme:light}
-.pa-operation strong{font-size:15px}
-.pa-operation button{font:inherit;text-align:left;background:transparent;color:inherit;border:1px solid #8885;padding:9px 12px;border-radius:8px;cursor:pointer}
+.pa-operation strong{font-size:14px;padding:6px 9px 0}.pa-operation-detail{padding:0 9px 6px}
+.pa-operation button{display:flex;align-items:center;gap:9px;min-height:34px;font:inherit;text-align:left;background:transparent;color:inherit;border:0;padding:7px 9px;border-radius:7px;cursor:pointer}.pa-action-icon{display:inline-flex;flex:none}.pa-operation button[data-action=cancel]{border-top:1px solid light-dark(#e5e5e5,#444);margin-top:4px;border-radius:0 0 7px 7px}
 .pa-operation button:hover{background:#8882}
 .pa-operation button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .pa-operation progress{width:100%;accent-color:#16a34a}
 .pa-operation small,.pa-operation-detail{opacity:.8}
+
+.pa-operation[data-anchored=true]::after{content:"";position:absolute;left:var(--pa-arrow-x,50%);width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg);pointer-events:none}
+.pa-operation[data-anchored=true][data-side=above]::after{bottom:-6px;border-right:1px solid light-dark(#ddd,#494949);border-bottom:1px solid light-dark(#ddd,#494949)}
+.pa-operation[data-anchored=true][data-side=below]::after{top:-6px;border-left:1px solid light-dark(#ddd,#494949);border-top:1px solid light-dark(#ddd,#494949)}

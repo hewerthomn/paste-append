@@ -13,7 +13,9 @@ describe('large clipboard', () => {
     expect(normalizeLimit(undefined)).toBe(5000)
     expect(normalizeLimit(-5)).toBe(5000)
     expect(normalizeLimit(0)).toBe(0)
-    expect(normalizeAction('bad')).toBe('ask')
+    expect(normalizeAction('bad')).toBe('native')
+    expect(normalizeAction(undefined)).toBe('native')
+    expect(normalizeAction('ask')).toBe('ask')
   })
   it('retains all whitespace and unicode across chunk boundaries', () => {
     const text = ('abc\n😀  \n').repeat(900)

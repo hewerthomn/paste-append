@@ -51,7 +51,37 @@ export default defineContentScript({
       }
     }
 
-    function removePanel() { panel?.remove(); panel = null }
+    // Keep the floating surface outside the composer's clipping containers,
+    // but anchor it to the live button (including after layout changes).
+    let panelFrame = 0
+    function positionPanel() {
+      panelFrame = 0
+      const el = panel
+      if (!el) return
+      const anchor = button?.isConnected ? button : chatgpt.findEditor()
+      const rect = anchor?.getBoundingClientRect()
+      const margin = 12, gap = 9
+      const width = el.offsetWidth, height = el.offsetHeight
+      const center = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
+      const left = Math.max(margin, Math.min(center - width / 2, window.innerWidth - width - margin))
+      const above = rect ? rect.top - height - gap : window.innerHeight - height - 110
+      const below = !!rect && above < margin && window.innerHeight - rect.bottom > rect.top
+      const top = Math.max(margin, Math.min(below && rect ? rect.bottom + gap : above, window.innerHeight - height - margin))
+      el.style.left = left + 'px'
+      el.style.top = top + 'px'
+      el.style.setProperty('--pa-arrow-x', Math.max(12, Math.min(width - 12, center - left)) + 'px')
+      el.dataset.side = below ? 'below' : 'above'
+      el.dataset.anchored = rect ? 'true' : 'false'
+    }
+    function schedulePanel() {
+      if (panel && !panelFrame) panelFrame = requestAnimationFrame(positionPanel)
+    }
+    function removePanel() {
+      cancelAnimationFrame(panelFrame)
+      panelFrame = 0
+      panel?.remove()
+      panel = null
+    }
     function makePanel(title: string, description: string) {
       removePanel()
       const el = document.createElement('div')
@@ -66,12 +96,26 @@ export default defineContentScript({
       el.append(heading, detail)
       document.body.append(el)
       panel = el
+      schedulePanel()
       return el
     }
-    function actionButton(container: HTMLElement, label: string, action: () => void) {
+    const actionIcons = {
+      native: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h3v16H5V5h3m0 7h8m-8 4h6"/>',
+      chunks: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
+      file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8m-8 4h8"/>',
+      force: '<path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/>',
+      cancel: '<path d="m6 6 12 12M18 6 6 18"/>',
+    } as const
+    function actionButton(container: HTMLElement, label: string, action: () => void, icon: keyof typeof actionIcons) {
       const item = document.createElement('button')
       item.type = 'button'
-      item.textContent = label
+      const image = document.createElement('span')
+      image.className = 'pa-action-icon'
+      image.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + actionIcons[icon] + '</svg>'
+      const text = document.createElement('span')
+      text.textContent = label
+      item.dataset.action = icon
+      item.append(image, text)
       item.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); action() })
       container.append(item)
       return item
@@ -88,13 +132,10 @@ export default defineContentScript({
           resolve(value)
         }
         const cancel = () => finish(null)
-        for (const action of ['chunks', 'native', 'file', 'force'] as const) {
-          actionButton(el, t[action], () => finish(action))
+        for (const action of ['native', 'file', 'chunks', 'force'] as const) {
+          actionButton(el, t[action], () => finish(action), action)
         }
-        const hint = document.createElement('small')
-        hint.textContent = t.largeHint + ' ' + t.fileHint + ' ' + t.forceWarning
-        el.append(hint)
-        actionButton(el, t.cancel, cancel)
+        actionButton(el, t.cancel, cancel, 'cancel')
         signal.addEventListener('abort', cancel, { once: true })
         interval = setInterval(() => { if (!valid()) finish(null) }, 150)
         el.querySelector('button')?.focus({ preventScroll: true })
@@ -141,6 +182,8 @@ export default defineContentScript({
           strategy = selected
         }
         if (!valid()) { result = 'stale'; notify(t.stale); return }
+        if (strategy === 'force' && choice === 'ask' && !window.confirm(t.forceWarning + '\n' + t.confirmForce)) { notify(t.cancelled); return }
+        if (!valid()) { result = 'stale'; notify(t.stale); return }
         if (strategy === 'native' || strategy === 'file') {
           const data = new DataTransfer()
           if (strategy === 'file') data.items.add(new File([clip], 'paste-append.txt', { type: 'text/plain' }))
@@ -159,7 +202,7 @@ export default defineContentScript({
           progress.max = suffix.length
           progress.value = 0
           if (snapshot.showProgress) el.append(progress)
-          actionButton(el, t.cancel, () => controller.abort())
+          actionButton(el, t.cancel, () => controller.abort(), 'cancel')
           const detail = el.querySelector<HTMLElement>('.pa-operation-detail')!
           // Give the browser a chance to render and process cancel between transactions.
           await yieldToPage()
@@ -233,6 +276,7 @@ export default defineContentScript({
     function reconcile() {
       frame = 0
       if (disposed) return
+      schedulePanel()
       if (!ready || !settings.enabled || !settings.showButton) { removeHost(); return }
       const editor = chatgpt.findEditor()
       const anchor = editor && chatgpt.findAnchor(editor, settings.position)
@@ -264,6 +308,8 @@ export default defineContentScript({
       button.addEventListener('contextmenu', event => { event.preventDefault(); event.stopPropagation(); openMenu() })
       host.append(button)
       anchor.element.insertAdjacentElement(anchor.after ? 'afterend' : 'beforebegin', host)
+      if (busy) button.setAttribute('aria-busy', 'true')
+      schedulePanel()
     }
     function schedule() { if (!disposed && !frame) frame = requestAnimationFrame(reconcile) }
     function outside(event: PointerEvent) { if (menu && !host?.contains(event.target as Node)) closeMenu() }
@@ -274,6 +320,7 @@ export default defineContentScript({
     const observer = new MutationObserver(schedule)
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'data-testid', 'contenteditable', 'aria-hidden', 'aria-label', 'data-composer-markdown', 'data-composer-body', 'data-composer-footer-responsive', 'data-composer-leading-controls', 'data-composer-trailing-controls', 'data-dictation-button', 'data-composer-navigation-target'] })
     window.addEventListener('resize', schedule)
+    window.addEventListener('scroll', schedulePanel, true)
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', escape, true)
     const onSettings: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
@@ -301,6 +348,7 @@ export default defineContentScript({
       clearTimeout(statusTimer)
       clearTimeout(feedbackTimer)
       window.removeEventListener('resize', schedule)
+      window.removeEventListener('scroll', schedulePanel, true)
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('keydown', escape, true)
       browser.storage.onChanged.removeListener(onSettings)

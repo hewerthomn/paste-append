@@ -22,7 +22,9 @@ If insertion or undo fails, do not use the extension for important drafts until 
 
 ## Large clipboard
 
-- [ ] Copy 6,000+ characters; clicking append shows a choice without editing the draft.
+- [ ] Copy 6,000+ characters; default action uses ChatGPT paste without a menu. Switch to Ask each time and verify the anchored menu appears without editing the draft.
+- [ ] Settings popup is wider and Save/Reset remain visible even when scrolling.
+- [ ] Menu appears above the append button (below if needed), with icons and no long descriptions.
 - [ ] Cancel / Escape leaves the existing draft intact.
 - [ ] Insert in batches with multiline logs, emoji, and no separator; compare copied-out text with expected text.
 - [ ] Cancel mid-insertion; only the inserted prefix remains, no extra text is added.

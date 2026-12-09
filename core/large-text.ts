@@ -8,7 +8,7 @@ export function normalizeLimit(value: unknown): LargeLimit {
   return LARGE_LIMITS.includes(value as LargeLimit) ? value as LargeLimit : 5000
 }
 export function normalizeAction(value: unknown): LargeAction {
-  return LARGE_ACTIONS.includes(value as LargeAction) ? value as LargeAction : 'ask'
+  return LARGE_ACTIONS.includes(value as LargeAction) ? value as LargeAction : 'native'
 }
 export function chooseStrategy(length: number, limit: LargeLimit, action: LargeAction): LargeAction {
   return limit > 0 && length > limit ? action : 'force'

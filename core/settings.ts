@@ -10,7 +10,7 @@ export type Settings = {
 }
 export const DEFAULTS: Settings = {
   enabled: true, showButton: true, mode: 'blank', custom: '\\n\\n',
-  largeLimit: 5000, largeAction: 'ask', showProgress: true, diagnostics: false,
+  largeLimit: 5000, largeAction: 'native', showProgress: true, diagnostics: false,
   position: 'mic', keepFocus: true, scrollEnd: true, feedback: true, language: 'auto',
 }
 export const KEY = 'pasteAppendSettings'
