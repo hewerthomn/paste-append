@@ -1,0 +1,26 @@
+name: Validate extension
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['**/*.ts', '**/*.vue', '**/*.css', '**/*.json', '**/*.html', '.github/workflows/ci.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paste-append-chrome
+          path: .output/*.zip

@@ -1,0 +1,12 @@
+.pa-host{display:inline-flex;align-items:center;position:relative;flex:none;vertical-align:middle;color:inherit}
+.pa-host .pa-button{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.pa-host .pa-button:hover,.pa-host .pa-button:focus-visible{background:rgba(128,128,128,.15)}
+.pa-host .pa-button:focus-visible,.pa-menu button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.pa-host .pa-button[aria-busy=true]{opacity:.5;cursor:progress}
+.pa-menu,.pa-status{color-scheme:light dark;background:light-dark(#fff,#272727);color:light-dark(#171717,#fafafa);border:1px solid light-dark(#ddd,#494949);box-shadow:0 6px 22px #0002;border-radius:12px;font:13px/1.4 system-ui,sans-serif;z-index:2147483647}
+html.dark .pa-menu,html.dark .pa-status{color-scheme:dark}
+html.light .pa-menu,html.light .pa-status{color-scheme:light}
+.pa-menu{position:absolute;bottom:calc(100% + 8px);right:0;min-width:200px;padding:5px;display:flex;flex-direction:column}
+.pa-menu button{font:inherit;color:inherit;background:transparent;border:0;border-radius:7px;text-align:left;cursor:pointer;padding:9px 12px;white-space:nowrap}
+.pa-menu button:hover{background:#8882}
+.pa-status{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);padding:9px 15px;max-width:min(420px,90vw);pointer-events:none}
