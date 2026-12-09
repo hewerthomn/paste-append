@@ -9,6 +9,7 @@ export default defineContentScript({
   matches: ['https://chatgpt.com/*'],
   runAt: 'document_idle',
   main(ctx) {
+    console.debug('[Paste Append] Content script active')
     let settings = { ...DEFAULTS }
     let disposed = false
     let ready = false
@@ -18,6 +19,7 @@ export default defineContentScript({
     let menu: HTMLDivElement | null = null
     let status: HTMLDivElement | null = null
     let frame = 0
+    let lastDiagnostic = ''
     let feedbackTimer: ReturnType<typeof setTimeout> | undefined
     let statusTimer: ReturnType<typeof setTimeout> | undefined
     const svg = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11v6m-3-3h6"/></svg>'
@@ -108,6 +110,11 @@ export default defineContentScript({
       if (!ready || !settings.enabled || !settings.showButton) { removeHost(); return }
       const editor = chatgpt.findEditor()
       const anchor = editor && chatgpt.findAnchor(editor, settings.position)
+      const diagnostic = !editor ? 'editor not found' : !anchor ? 'toolbar not found' : 'composer ready'
+      if (diagnostic !== lastDiagnostic) {
+        console.debug('[Paste Append] ' + diagnostic)
+        lastDiagnostic = diagnostic
+      }
       if (!anchor) { removeHost(); return }
       if (host?.isConnected && (anchor.after ? anchor.element.nextElementSibling === host : anchor.element.previousElementSibling === host)) return
       removeHost()
@@ -138,7 +145,8 @@ export default defineContentScript({
       if (event.key === 'Escape' && menu) { event.stopPropagation(); closeMenu(); button?.focus() }
     }
     const observer = new MutationObserver(schedule)
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'data-testid', 'contenteditable', 'aria-hidden'] })
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'data-testid', 'contenteditable', 'aria-hidden', 'aria-label', 'data-composer-markdown', 'data-composer-body', 'data-composer-footer-responsive', 'data-composer-leading-controls', 'data-composer-trailing-controls', 'data-dictation-button', 'data-composer-navigation-target'] })
+    window.addEventListener('resize', schedule)
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('keydown', escape, true)
     const onSettings: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
@@ -162,6 +170,7 @@ export default defineContentScript({
       cancelAnimationFrame(frame)
       clearTimeout(statusTimer)
       clearTimeout(feedbackTimer)
+      window.removeEventListener('resize', schedule)
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('keydown', escape, true)
       browser.storage.onChanged.removeListener(onSettings)

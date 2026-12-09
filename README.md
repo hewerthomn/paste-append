@@ -2,7 +2,7 @@
 
 Paste clipboard text at the end of the current ChatGPT message without moving the cursor manually or sending the message.
 
-**Version 0.1.0 — local testing preview.** Chrome Manifest V3, WXT, TypeScript, Vue 3 and Tailwind CSS. No backend, accounts, telemetry or clipboard history.
+**Version 0.1.1 — local testing preview.** Chrome Manifest V3, WXT, TypeScript, Vue 3 and Tailwind CSS. No backend, accounts, telemetry or clipboard history.
 
 ## Test locally (Chrome)
 
@@ -55,6 +55,10 @@ The E2E test uses a simulated composer served via Playwright interception, not a
 - English and Brazilian Portuguese interface; light/dark appearance.
 - Explicit clipboard access; settings stored locally. No prompt data leaves the extension.
 - Fail closed if the editor or conversation changes while reading the clipboard.
+
+## Troubleshooting
+
+For the responsive composer, the extension uses data-composer-markdown, data-composer-body, data-composer-trailing-controls and data-dictation-button. Legacy selectors remain supported. If the button is missing, reload the extension and ChatGPT, then enable Verbose messages in DevTools Console and filter by Paste Append. The content script reports only discovery state, never clipboard or draft content.
 
 ## Architecture
 

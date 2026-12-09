@@ -2,15 +2,17 @@ import type { ComposerAdapter, Editor } from './types'
 import type { Settings } from '../core/settings'
 
 const EDITORS = [
+  '[data-composer-body] [data-composer-input] [data-composer-markdown][contenteditable="true"][role="textbox"]',
+  '[data-composer-markdown][contenteditable="true"][role="textbox"]',
   '#prompt-textarea[contenteditable="true"]',
   'form[data-chatgpt-composer] .ProseMirror[contenteditable="true"]',
   '[data-testid="prompt-textarea"][contenteditable="true"]',
   'main .ProseMirror[contenteditable="true"][role="textbox"]',
   'textarea#prompt-textarea',
 ]
-const SEND = '#composer-submit-button, button[data-testid="send-button"], button[data-testid="stop-button"], button[data-testid="composer-send-button"], button[data-testid="fruitjuice-send-button"], button[data-testid="composer-speech-button"], button[aria-label="Send prompt"], button[aria-label="Stop generating"], button[aria-label="Start voice mode"]'
-const MIC = 'button[data-testid="composer-speech-button"], button[data-testid="dictation-button"], button[data-testid="voice-input-button"], button[aria-label="Dictate"], button[aria-label="Start dictation"], button[aria-label="Ditar"]'
-const ATTACH = 'button[data-testid="composer-plus-btn"], button[data-testid="attach-button"], button[aria-label="Add files and more"]'
+const SEND = '#composer-submit-button, button[data-testid="send-button"], button[data-testid="stop-button"], button[data-testid="composer-send-button"], button[data-testid="fruitjuice-send-button"], button[data-testid="composer-speech-button"], button[aria-label="Send prompt"], button[aria-label="Stop generating"], button[aria-label="Start voice mode"], button[aria-label="Enviar"], button[aria-label="Enviar mensagem"], button[aria-label="Parar"], button[aria-label="Parar de gerar"], button[aria-label="Iniciar modo de voz"]'
+const MIC = 'button[data-dictation-button], button[data-testid="composer-speech-button"], button[data-testid="dictation-button"], button[data-testid="voice-input-button"], button[aria-label="Dictate"], button[aria-label="Start dictation"], button[aria-label="Ditar"]'
+const ATTACH = 'button[data-composer-navigation-target="add-context"], button[aria-label="Adicionar arquivos e mais"], button[data-testid="composer-plus-btn"], button[data-testid="attach-button"], button[aria-label="Add files and more"]'
 
 function visible(el: HTMLElement) {
   return el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[aria-hidden="true"], [inert]')
@@ -30,6 +32,29 @@ function findEditor(): Editor | null {
 }
 
 function findAnchor(editor: Editor, position: Settings['position']) {
+  // Current responsive ChatGPT composer: use stable data attributes, not generated classes.
+  const body = editor.closest<HTMLElement>('[data-composer-body]')
+  if (body) {
+    const footer = body.querySelector<HTMLElement>('[data-composer-footer-responsive]')
+    if (!footer) return null
+    const trailing = footer.querySelector<HTMLElement>('[data-composer-trailing-controls]')
+    const leading = footer.querySelector<HTMLElement>('[data-composer-leading-controls]')
+    const find = (scope: HTMLElement | null, selector: string) =>
+      scope ? Array.from(scope.querySelectorAll<HTMLElement>(selector)).find(visible) : undefined
+    const mic = find(trailing, 'button[data-dictation-button]') ?? find(trailing, MIC)
+    const attach = find(leading, ATTACH)
+    // In the current layout send/stop/voice is the last visible native button
+    // in the trailing controls, after the model picker and dictation.
+    const actions = trailing ? Array.from(trailing.querySelectorAll<HTMLElement>('button'))
+      .filter(el => visible(el) && !el.closest('[data-paste-append], [data-composer-model-picker]') && el !== mic) : []
+    const submit = find(trailing, SEND) ?? actions.at(-1)
+    if (position === 'attach' && attach) return { element: attach, after: true }
+    if (position === 'mic' && mic) return { element: mic, after: false }
+    if (submit && submit !== mic) return { element: submit, after: false }
+    if (mic) return { element: mic, after: false }
+    if (attach) return { element: attach, after: true }
+    return null
+  }
   // Only use controls within the closest composer container; never mount into another form.
   let scope: HTMLElement | null = editor.parentElement
   while (scope && scope !== document.body && scope.tagName !== 'MAIN') {

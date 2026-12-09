@@ -31,7 +31,7 @@ function shortcuts() { void browser.tabs.create({ url: 'chrome://extensions/shor
   <main class="p-4 space-y-4 text-sm">
     <header class="flex items-center gap-3 border-b border-zinc-300 dark:border-zinc-700 pb-3">
       <span class="rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 p-2"><ClipboardPlus :size="24"/></span>
-      <div><h1 class="text-lg font-semibold">Paste Append</h1><p class="text-xs opacity-65">ChatGPT · v0.1.0</p></div>
+      <div><h1 class="text-lg font-semibold">Paste Append</h1><p class="text-xs opacity-65">ChatGPT · v0.1.1</p></div>
     </header>
     <form class="space-y-3" @submit.prevent="save">
       <fieldset :disabled="!ready || saving" class="space-y-3 disabled:opacity-60">

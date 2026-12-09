@@ -38,3 +38,45 @@ test('appends at end, does not send, survives composer replacement', async () =>
     await context.close()
   }
 })
+
+test('supports responsive composer without prompt-textarea ID', async () => {
+  const extension = resolve('.output/chrome-mv3')
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium', headless: true,
+    args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
+  })
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://chatgpt.com' })
+    await context.route('https://chatgpt.com/**', route => route.fulfill({
+      contentType: 'text/html',
+      body: "<div class=\"grid\"><fieldset><div data-composer-layout=\"single-line\"><div data-composer-body><div data-composer-attachments></div><div data-composer-footer-responsive data-composer-rows=\"responsive\"><div data-composer-leading-controls=\"true\"><div><button type=\"button\" data-composer-navigation-target=\"add-context\" aria-label=\"Adicionar arquivos e mais\">+</button></div></div><div data-composer-input><div data-rich-text-layout=\"single-line\"><div class=\"ProseMirror\" contenteditable=\"true\" role=\"textbox\" aria-multiline=\"true\" aria-label=\"Pergunte ao ChatGPT\" data-composer-markdown><p>Existing draft</p></div></div></div><div data-composer-expansion-control></div><div data-composer-trailing-controls=\"true\"><div><div data-composer-model-picker><button type=\"button\" aria-label=\"Selecionar modelo do ChatGPT\">Alta</button></div><div><div><button type=\"button\" data-dictation-button=\"idle\" aria-label=\"Ditar\">Mic</button></div><div><button type=\"button\" aria-label=\"Parar\">Stop</button></div></div></div></div></div></div></div></fieldset></div>" + '<script>window.sent=0;document.querySelector(\'button[aria-label="Parar"]\').addEventListener("click",()=>window.sent++)</script>',
+    }))
+    const page = context.pages()[0] ?? await context.newPage()
+    await page.goto('https://chatgpt.com/')
+    await page.bringToFront()
+    const editor = page.locator('[data-composer-markdown]')
+    const host = page.locator('[data-paste-append]')
+    const append = host.locator('button.pa-button')
+    await expect(append).toBeVisible()
+    await expect(page.locator('[data-paste-append] + button[data-dictation-button]')).toHaveCount(1)
+    await editor.click()
+    await page.keyboard.press('Home')
+    await page.evaluate(() => navigator.clipboard.writeText('new clipboard'))
+    await append.click()
+    await expect(editor).toHaveText(/Existing draft[\s\n]+new clipboard/)
+    expect(await page.evaluate(() => (window as unknown as { sent: number }).sent)).toBe(0)
+    await page.evaluate(() => {
+      const controls = document.querySelector('[data-composer-trailing-controls]')!
+      const replacement = controls.cloneNode(true) as HTMLElement
+      replacement.querySelector('[data-paste-append]')?.remove()
+      controls.replaceWith(replacement)
+    })
+    await expect(host).toHaveCount(1)
+    await expect(page.locator('[data-paste-append] + button[data-dictation-button]')).toHaveCount(1)
+    await page.evaluate(() => navigator.clipboard.writeText('second'))
+    await append.click()
+    await expect(editor).toHaveText(/new clipboard[\s\n]+second/)
+  } finally {
+    await context.close()
+  }
+})

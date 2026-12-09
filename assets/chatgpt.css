@@ -1,5 +1,6 @@
 .pa-host{display:inline-flex;align-items:center;position:relative;flex:none;vertical-align:middle;color:inherit}
-.pa-host .pa-button{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.pa-host .pa-button{display:inline-flex;align-items:center;justify-content:center;width:var(--height-button-composer,36px);height:var(--height-button-composer,36px);padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+[data-composer-body] .pa-host .pa-button{width:auto;height:auto;min-width:32px;min-height:32px;aspect-ratio:1}
 .pa-host .pa-button:hover,.pa-host .pa-button:focus-visible{background:rgba(128,128,128,.15)}
 .pa-host .pa-button:focus-visible,.pa-menu button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .pa-host .pa-button[aria-busy=true]{opacity:.5;cursor:progress}
