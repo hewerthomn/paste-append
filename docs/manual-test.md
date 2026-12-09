@@ -32,3 +32,5 @@ If insertion or undo fails, do not use the extension for important drafts until 
 - [ ] Verify native simulated paste and TXT separately; confirm actual draft/attachment before retrying. Unsupported is an expected possible result.
 - [ ] Set automatic action and threshold in popup; verify preferences survive reload.
 - [ ] Enable diagnostics; inspect numeric timings only. No content in logs.
+
+- [ ] Open the actual toolbar popup, not a normal tab; verify it opens at its intended size and all sections are reachable, including with the custom separator enabled. Check Save/Reset remain accessible.

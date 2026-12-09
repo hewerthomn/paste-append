@@ -2,7 +2,7 @@
 
 Paste clipboard text at the end of the current ChatGPT message without moving the cursor manually or sending the message.
 
-**Version 0.1.3 — local testing preview.** Chrome Manifest V3, WXT, TypeScript, Vue 3 and Tailwind CSS. No backend, accounts, telemetry or clipboard history.
+**Version 0.1.4 — local testing preview.** Chrome Manifest V3, WXT, TypeScript, Vue 3 and Tailwind CSS. No backend, accounts, telemetry or clipboard history.
 
 ## Test locally (Chrome)
 
@@ -58,7 +58,7 @@ The E2E test uses a simulated composer served via Playwright interception, not a
 
 ## Large clipboard
 
-By default, formatted insertions over 5,000 UTF-16 code units use ChatGPT paste automatically. Existing explicit preferences are preserved. Choose Ask each time to open the compact menu anchored to the composer button. The wider settings popup keeps Save and Reset visible. Configure the limit (2,500 / 5,000 / 10,000 / 25,000 / unlimited) and default action in the popup.
+By default, formatted insertions over 5,000 UTF-16 code units use ChatGPT paste automatically. Existing explicit preferences are preserved. Choose Ask each time to open the compact menu anchored to the composer button. The settings popup has a stable 540 × 540 CSS-pixel size, with a scrollable settings area and persistent Save/Reset footer. Configure the limit (2,500 / 5,000 / 10,000 / 25,000 / unlimited) and default action in the popup.
 
 - **Batches:** up to 1,000 code units per edit, yielding between edits. Cancel or Escape stops future batches; already inserted content remains. Undo may require multiple operations. Chunking can still be slow on a large draft and host formatting may differ.
 - **ChatGPT paste:** dispatches a synthetic paste event with the formatted suffix, including the separator. It is not a trusted browser paste and may not trigger ChatGPT's actual paste handler or attachment behavior.
