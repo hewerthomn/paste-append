@@ -38,6 +38,8 @@ test('shows actual shortcut on hover and removes tooltip on interaction', async 
     await expect(page.locator('.pa-menu')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('.pa-menu')).toHaveCount(0)
+    // Escape returns keyboard focus to the button; move focus away before testing mouse leave.
+    await page.locator('#prompt-textarea').focus()
     await page.locator('#prompt-textarea').hover()
     await append.hover()
     await expect(tip).toBeVisible()
