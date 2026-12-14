@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser'
 import { chatgpt } from '../adapters/chatgpt'
+import { attachTooltip } from '../ui/tooltip'
 import { DEFAULTS, KEY, loadSettings, normalizeSettings } from '../core/settings'
 import { MODES, appendSuffix, type Mode } from '../core/separators'
 import { chooseStrategy, textChunks, type Insertion } from '../core/large-text'
@@ -20,6 +21,7 @@ export default defineContentScript({
     const yieldToPage = () => new Promise<void>(resolve => setTimeout(resolve, 25))
     let host: HTMLSpanElement | null = null
     let button: HTMLButtonElement | null = null
+    let tooltip: ReturnType<typeof attachTooltip> | null = null
     let menu: HTMLDivElement | null = null
     let status: HTMLDivElement | null = null
     let frame = 0
@@ -145,6 +147,7 @@ export default defineContentScript({
 
     async function append(mode = settings.mode) {
       if (disposed || !ready || !settings.enabled || busy) return
+      tooltip?.hide()
       closeMenu()
       const editor = chatgpt.findEditor()
       if (!editor) { notify(words(settings).missing); return }
@@ -247,7 +250,8 @@ export default defineContentScript({
     }
 
     function openMenu() {
-      if (!host || !button) return
+      if (!host || !button || busy) return
+      tooltip?.hide()
       if (menu) { closeMenu(); return }
       const labels = modeLabels(settings)
       menu = document.createElement('div')
@@ -267,6 +271,8 @@ export default defineContentScript({
     }
 
     function removeHost() {
+      tooltip?.destroy()
+      tooltip = null
       closeMenu()
       host?.remove()
       host = null
@@ -277,6 +283,7 @@ export default defineContentScript({
       frame = 0
       if (disposed) return
       schedulePanel()
+      tooltip?.position()
       if (!ready || !settings.enabled || !settings.showButton) { removeHost(); return }
       const editor = chatgpt.findEditor()
       const anchor = editor && chatgpt.findAnchor(editor, settings.position)
@@ -294,7 +301,6 @@ export default defineContentScript({
       button = document.createElement('button')
       button.type = 'button'
       button.className = 'pa-button'
-      button.title = words(settings).append + ' · Shift / right-click: ' + words(settings).choose
       button.setAttribute('aria-label', words(settings).append)
       button.setAttribute('aria-expanded', 'false')
       button.innerHTML = svg
@@ -306,6 +312,7 @@ export default defineContentScript({
         else void append()
       })
       button.addEventListener('contextmenu', event => { event.preventDefault(); event.stopPropagation(); openMenu() })
+      tooltip = attachTooltip(button, words(settings).append, () => !disposed && !busy && !menu && !panel && settings.enabled)
       host.append(button)
       anchor.element.insertAdjacentElement(anchor.after ? 'afterend' : 'beforebegin', host)
       if (busy) button.setAttribute('aria-busy', 'true')

@@ -25,3 +25,9 @@ html.light .pa-operation{color-scheme:light}
 .pa-operation[data-anchored=true]::after{content:"";position:absolute;left:var(--pa-arrow-x,50%);width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg);pointer-events:none}
 .pa-operation[data-anchored=true][data-side=above]::after{bottom:-6px;border-right:1px solid light-dark(#ddd,#494949);border-bottom:1px solid light-dark(#ddd,#494949)}
 .pa-operation[data-anchored=true][data-side=below]::after{top:-6px;border-left:1px solid light-dark(#ddd,#494949);border-top:1px solid light-dark(#ddd,#494949)}
+
+/* Native-looking inverse pill, independent of the ChatGPT toolbar's overflow. */
+.pa-tooltip{position:fixed;top:0;left:0;z-index:2147483647;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:#101010;color:#fff;box-shadow:0 5px 18px #0003;font:500 13px/1.3 system-ui,sans-serif;white-space:nowrap;pointer-events:none;max-width:calc(100vw - 16px);box-sizing:border-box;color-scheme:light}
+html.dark .pa-tooltip{background:#f3f3f3;color:#171717;color-scheme:light}
+.pa-tooltip-key{display:inline-flex;align-items:center;flex:none;font:inherit;line-height:1.2;background:#ffffff26;color:inherit;padding:3px 7px;border-radius:999px}
+html.dark .pa-tooltip-key{background:#00000014}

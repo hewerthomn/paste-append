@@ -2,7 +2,7 @@
 
 Paste clipboard text at the end of the current ChatGPT message without moving the cursor manually or sending the message.
 
-**Version 0.1.4 — local testing preview.** Chrome Manifest V3, WXT, TypeScript, Vue 3 and Tailwind CSS. No backend, accounts, telemetry or clipboard history.
+**Version 0.1.5 — local testing preview.** Chrome Manifest V3, WXT, TypeScript, Vue 3 and Tailwind CSS. No backend, accounts, telemetry or clipboard history.
 
 ## Test locally (Chrome)
 
@@ -49,6 +49,7 @@ The E2E test uses a simulated composer served via Playwright interception, not a
 ## Features
 
 - Inline clipboard-plus button, independent of caret or selection.
+- Native-style tooltip on hover or keyboard focus, displaying the actual active shortcut. Unassigned shortcuts are omitted; changes are picked up on the next hover.
 - Default blank line; no separator, newline, Markdown divider, code fence, quote or custom separator.
 - One-off format menu; safe Markdown fences even when copied text contains backticks.
 - Preferences for button location, visibility, focus, scrolling and confirmation.

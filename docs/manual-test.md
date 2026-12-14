@@ -34,3 +34,5 @@ If insertion or undo fails, do not use the extension for important drafts until 
 - [ ] Enable diagnostics; inspect numeric timings only. No content in logs.
 
 - [ ] Open the actual toolbar popup, not a normal tab; verify it opens at its intended size and all sections are reachable, including with the custom separator enabled. Check Save/Reset remain accessible.
+
+- [ ] Hover over Paste Append: the tooltip shows the localized action and actual assigned shortcut, or only the action if unassigned. Check keyboard focus, mouse leave, Escape, clicking, menu opening, composer replacement, both themes and changing the shortcut without reloading.
